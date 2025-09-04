@@ -1,0 +1,64 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>AI LeadGen for Marketing Agencies (MVP)</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; max-width: 900px; }
+    label { display:block; margin:8px 0; }
+    input, select { padding:6px; width: 100%; max-width: 400px; }
+    button { padding:8px 12px; margin-top:10px; }
+    pre { background:#f7f7f7; padding:12px; overflow:auto; }
+  </style>
+</head>
+<body>
+  <h1>AI LeadGen — Marketing Agency MVP</h1>
+  <p>Enter an industry and location. The backend will query Google Places (if you set GOOGLE_PLACES_API_KEY) and generate AI outreach (if OPENAI_API_KEY is set).</p>
+  <form id="lead-form">
+    <label>Industry: <input id="industry" type="text" value="marketing agency"></label>
+    <label>Location: <input id="location" type="text" value="Perth, AU"></label>
+    <label>Max results: <input id="max" type="number" value="5" min="1" max="50"></label>
+    <button id="search">Search Leads</button>
+  </form>
+  <h2>Results</h2>
+  <div id="results"></div>
+  <script>
+    const form = document.getElementById('lead-form');
+    const results = document.getElementById('results');
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      results.innerHTML = '<p>Searching...</p>';
+      const industry = document.getElementById('industry').value;
+      const location = document.getElementById('location').value;
+      const max = parseInt(document.getElementById('max').value || '5');
+      try {
+        const res = await fetch('/api/leads/search', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ industry, location, max })
+        });
+        const data = await res.json();
+        if (!data.leads) { results.innerHTML = '<pre>' + JSON.stringify(data, null, 2) + '</pre>'; return; }
+        let html = '<button id="generate">Generate Outreach for All</button>';
+        html += '<table border="1" cellpadding="6" cellspacing="0"><tr><th>Name</th><th>Website</th><th>Phone</th><th>Address</th></tr>';
+        data.leads.forEach(l => { html += `<tr><td>${l.name}</td><td>${l.website||''}</td><td>${l.phone||''}</td><td>${l.address||''}</td></tr>`; });
+        html += '</table><pre id="out"></pre>';
+        results.innerHTML = html;
+        document.getElementById('generate').addEventListener('click', async () => {
+          const leads = data.leads;
+          document.getElementById('out').textContent = 'Generating outreach...';
+          const genRes = await fetch('/api/outreach/generate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ tone: 'casual', offer: 'digital marketing and ads for customer growth', leads })
+          });
+          const gen = await genRes.json();
+          document.getElementById('out').textContent = JSON.stringify(gen, null, 2);
+        });
+      } catch (err) {
+        results.innerHTML = '<pre>' + err.toString() + '</pre>';
+      }
+    });
+  </script>
+</body>
+</html>
